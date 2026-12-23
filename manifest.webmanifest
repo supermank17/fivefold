@@ -1,0 +1,14 @@
+{
+  "name": "Fivefold",
+  "short_name": "Fivefold",
+  "description": "Guess the five-letter word in six tries, as often as you like.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#12171d",
+  "theme_color": "#12171d",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
