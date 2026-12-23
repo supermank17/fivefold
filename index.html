@@ -25,7 +25,7 @@ button:focus-visible{outline:3px solid var(--near);outline-offset:2px}
 #app{height:100vh;height:100dvh;max-width:520px;margin:auto;display:flex;flex-direction:column;padding:env(safe-area-inset-top) max(6px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
 header{display:flex;align-items:center;height:52px;padding:0 4px;border-bottom:1px solid var(--line);flex:none}
 h1{font-size:25px;font-weight:800;letter-spacing:-.02em;flex:1;padding-left:6px}
-header button{height:44px;min-width:44px;padding:0 10px;font-weight:650;font-size:16px;border-radius:10px}
+header button{height:44px;min-width:44px;padding:0 clamp(5px,2.2vw,10px);font-weight:650;font-size:16px;border-radius:10px}
 main{flex:1;min-height:0;display:grid;place-items:center;container-type:size;margin:8px 0}
 #board{display:grid;grid-template-rows:repeat(6,1fr);gap:6px;height:min(100cqh,calc(100cqw*1.17),400px);aspect-ratio:5/6}
 .row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;min-height:0}
@@ -81,13 +81,17 @@ dialog b{color:var(--ink)}
 #defBody h3:first-child{border:0;padding:0;margin-top:0}
 #defBody h4{font-size:14px;font-weight:600;color:var(--soft);margin:9px 0 2px}
 #defBody ol{padding-left:21px;margin:0}#defBody ol.one{list-style:none;padding-left:0}#defBody li{margin:3px 0}
+.hint{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:5px 0}
+.hint .lnk{flex:1;text-align:left;margin:0;min-height:44px;font-size:20px;letter-spacing:.08em}
+.hint .use{min-height:40px;padding:0 16px;border-radius:10px;background:var(--key);font-weight:700}
+@media(max-width:350px){h1{font-size:21px}header button{font-size:15px}}
 .credit{font-size:12px;margin:16px 0 0!important}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div id="app">
-<header><h1>Fivefold</h1><button id="bHelp" aria-label="How to play">Help</button><button id="bStats">Stats</button><button id="bNew">New</button></header>
+<header><h1>Fivefold</h1><button id="bHint">Hint</button><button id="bHelp" aria-label="How to play">Help</button><button id="bStats">Stats</button><button id="bNew">New</button></header>
 <main><div id="board" role="group" aria-label="Guesses"></div></main>
 <div id="keys" role="group" aria-label="Keyboard"></div>
 </div>
@@ -97,7 +101,8 @@ dialog b{color:var(--ink)}
 <div class="eg"><div class="tile hit">A</div><span>Right letter, right spot</span></div>
 <div class="eg"><div class="tile near">B</div><span>In the word, but in another spot</span></div>
 <div class="eg"><div class="tile miss">C</div><span>Not in the word, or no more of them</span></div>
-<p style="margin-top:14px">Play as many games as you like. Tap New any time for another word.</p><p>Tap any guessed word to see what it means.</p><div class="acts"><button class="go" data-close>Play</button></div><p class="credit">Definitions adapted from Open English WordNet (CC BY 4.0), derived from Princeton WordNet.</p></dialog>
+<p style="margin-top:14px">Play as many games as you like. Tap New any time for another word.</p><p>Tap any guessed word to see what it means. Stuck? Tap Hint for up to five words that fit your board.</p><div class="acts"><button class="go" data-close>Play</button></div><p class="credit">Definitions adapted from Open English WordNet (CC BY 4.0), derived from Princeton WordNet.</p></dialog>
+<dialog id="dHint" aria-labelledby="iTitle"><h2 id="iTitle" tabindex="-1" autofocus style="outline:none">Words that fit</h2><p id="iNote"></p><div id="hints"></div><div class="acts"><button data-close>Close</button></div></dialog>
 <dialog id="dDef" aria-labelledby="defWord"><div class="dh"><h2 id="defWord" tabindex="-1" autofocus></h2><button data-close aria-label="Close definition">×</button></div><div id="defBody" tabindex="0"></div></dialog>
 <dialog id="dSkip" aria-labelledby="kTitle"><h2 id="kTitle">Skip this word?</h2><p>You’ve already made a guess, so this game will count as a loss.</p><div class="acts"><button data-close>Keep playing</button><button class="go" id="skip">Skip word</button></div></dialog>
 <script>
@@ -176,6 +181,29 @@ async function submit(){
   if(S.over){if(win)toast(['Incredible!','Brilliant!','Excellent!','Well done!','Nice one!','Phew!'][r]);else toast(S.word.toUpperCase(),2200,S.word);
     await new Promise(d=>setTimeout(d,1400));if(me!==round)return;
     if($('dDef').open)statsDue=me;else if(!document.querySelector('dialog[open]'))showStats()}}
+
+/* ---- Hints ---- */
+// A word fits if, were it the answer, every guess so far would have been colored exactly as it was.
+function fitting(){const past=S.guesses.map(g=>[g,score(g,S.word).join()]);
+  return[...VALID].filter(w=>past.every(([g,res])=>score(g,w).join()===res))}
+function getHints(){const at=S.word+S.guesses.length;
+  // Keep the same five until the next guess, even if the app is reopened.
+  if(!S.hint||S.hint.at!==at||!S.hint.words.every(w=>VALID.has(w))){const all=fitting(),total=all.length,words=[];
+    while(words.length<5&&all.length)words.push(all.splice(Math.floor(Math.random()*all.length),1)[0]);
+    S.hint={at,total,words:words.sort()};store.set(S)}
+  return S.hint}
+function showHints(){if(busy)return;if(S.over)return toast('Start a new game first');
+  const h=getHints(),n=h.words.length;
+  $('iNote').textContent=h.total>n?`Showing ${n} of ${h.total.toLocaleString()} possible words.`:n===1?'Only one word fits your board.':`Only ${n} words fit your board.`;
+  $('hints').textContent='';
+  for(const w of h.words){const row=document.createElement('div');row.className='hint';
+    const b=document.createElement('button');b.className='lnk';b.dataset.word=w;b.textContent=w.toUpperCase();b.setAttribute('aria-label',w+', show definition');
+    const u=document.createElement('button');u.className='use';u.textContent='Use';u.setAttribute('aria-label','Fill in '+w);
+    u.onclick=()=>{$('dHint').close();draft=w;const r=S.guesses.length;for(let c=0;c<5;c++)paint(r,c,w[c])};
+    row.append(b,u);$('hints').append(row)}
+  $('dHint').showModal()}
+$('bHint').onclick=showHints;
+$('dHint').addEventListener('close',()=>document.activeElement&&document.activeElement.blur());
 
 /* ---- Definitions ---- */
 let DEFS=null,defsJob=null,statsDue=0,byKey=false;

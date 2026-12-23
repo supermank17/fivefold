@@ -1,6 +1,6 @@
 // Stores the game on the device so it opens with no connection.
 const PREFIX = 'fivefold-';
-const CACHE = PREFIX + 'v2';
+const CACHE = PREFIX + 'v3';
 const FILES = ['./', 'index.html', 'defs.json', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
